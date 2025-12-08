@@ -2,6 +2,7 @@
 #include <string>
 #include <limits>
 #include <chrono>
+#include <fstream>      // <<------ FILE HANDLING
 using namespace std;
 
 /* --------------------------- DEVICE CLASS --------------------------- */
@@ -244,6 +245,50 @@ public:
 
     SmartHomeSystem() : q(10), heap(20), ht(20) {}
 
+    /* ---------------------- FILE SAVE FUNCTION ---------------------- */
+    void saveToFile() {
+        ofstream file("devices.txt");
+        if (!file) return;
+
+        saveNode(bst.root, file);
+        file.close();
+    }
+
+    void saveNode(Node* root, ofstream& file) {
+        if (root == NULL) return;
+
+        file << root->device.name << "," 
+             << root->device.power << "," 
+             << root->device.status << "\n";
+
+        saveNode(root->left, file);
+        saveNode(root->right, file);
+    }
+
+    /* ---------------------- FILE LOAD FUNCTION ---------------------- */
+    void loadFromFile() {
+        ifstream file("devices.txt");
+        if (!file) return;
+
+        string name;
+        int power;
+        int status;
+
+        while (file >> name) {
+            char comma;
+            file >> comma >> power >> comma >> status;
+            Device d(name, power, status);
+
+            bst.root = bst.insert(bst.root, d);
+            ht.insert(d);
+            heap.insert(d);
+            q.enqueue(d);
+        }
+        file.close();
+    }
+
+    /* ----------------------------- ORIGINAL FUNCTIONS ----------------------------- */
+
     void addDevice(string name, int power) {
         if (name == "") {
             cout << "Invalid name.\n";
@@ -264,6 +309,8 @@ public:
         heap.insert(d);
         q.enqueue(d);
 
+        saveToFile();  // FILE UPDATE
+
         cout << "Device added.\n";
     }
 
@@ -273,6 +320,9 @@ public:
             return;
         }
         bst.root = bst.deleteDevice(bst.root, name);
+
+        saveToFile();  // FILE UPDATE
+
         cout << "Deleted.\n";
     }
 
@@ -282,6 +332,8 @@ public:
             return;
         }
         ht.updateStatus(name, true);
+
+        saveToFile();  // FILE UPDATE
         cout << "Turned ON.\n";
     }
 
@@ -291,6 +343,8 @@ public:
             return;
         }
         ht.updateStatus(name, false);
+
+        saveToFile();  // FILE UPDATE
         cout << "Turned OFF.\n";
     }
 
@@ -314,6 +368,9 @@ public:
 /* ----------------------------- MAIN FUNCTION ----------------------------- */
 int main() {
     SmartHomeSystem system;
+
+    system.loadFromFile();   // <<---------------- LOAD DEVICES ON STARTUP
+
     int choice;
     string name;
     int power;
@@ -336,7 +393,7 @@ int main() {
             continue;
         }
 
-        cin.ignore(numeric_limits<streamsize>::max(), '\n'); // flush buffer ALWAYS
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
         switch (choice) {
 
